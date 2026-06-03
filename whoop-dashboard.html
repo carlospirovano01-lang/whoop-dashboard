@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whoop Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --surface2: #1c1c26;
+      --border: #2a2a38;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --green: #3ddc84;
+      --yellow: #f5c842;
+      --red: #ff5c5c;
+      --accent: #7c6af7;
+      --accent2: #f76ad4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* HEADER */
+    header { text-align: center; padding: 40px 16px 24px; }
+    header h1 {
+      font-size: 2rem; font-weight: 800; letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    header p { color: var(--muted); font-size: 0.88rem; margin-top: 5px; }
+
+    /* UPLOAD BAR */
+    .upload-bar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px 28px; flex-wrap: wrap; }
+    .upload-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; padding: 8px 16px;
+      font-size: 0.85rem; cursor: pointer; transition: border-color .2s, background .2s;
+    }
+    .upload-btn:hover { border-color: var(--accent); background: #1e1e2e; }
+    .upload-btn.has-data { border-color: var(--green); color: var(--green); }
+    #fileInput { display: none; }
+    .clear-btn {
+      background: none; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; padding: 8px 14px; font-size: 0.85rem; cursor: pointer; transition: .2s;
+    }
+    .clear-btn:hover { border-color: var(--red); color: var(--red); }
+
+    /* STATS STRIP */
+    .stats-strip { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 0 16px 28px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 20px; text-align: center; min-width: 100px; }
+    .stat .v { font-size: 1.4rem; font-weight: 700; line-height: 1; }
+    .stat .l { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-top: 4px; }
+
+    /* TABS */
+    .tabs { display: flex; gap: 4px; justify-content: center; padding: 0 16px 20px; flex-wrap: wrap; }
+    .tab {
+      background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; padding: 8px 18px; font-size: 0.85rem; cursor: pointer; transition: .2s;
+    }
+    .tab:hover { color: var(--text); border-color: #444; }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+    /* TAB PANELS */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* CONTROLS */
+    .controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 0 16px 16px; align-items: center; }
+    .controls label { font-size: 0.82rem; color: var(--muted); }
+    .controls select { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 7px 12px; font-size: 0.82rem; outline: none; cursor: pointer; }
+    .controls select:focus { border-color: var(--accent); }
+    .ctrl-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 7px 14px; font-size: 0.82rem; cursor: pointer; transition: background .15s; }
+    .ctrl-btn:hover { background: #242434; }
+
+    /* TABLE */
+    .table-wrap { overflow-x: auto; max-width: 1000px; margin: 0 auto; padding: 0 16px 48px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    thead th {
+      background: var(--surface); padding: 10px 14px; text-align: center;
+      font-size: 0.68rem; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap;
+      position: sticky; top: 0; z-index: 1;
+    }
+    thead th:first-child { text-align: left; }
+    tbody tr { border-bottom: 1px solid #16161e; transition: background .1s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(124,106,247,.05); }
+    td { padding: 9px 14px; text-align: center; vertical-align: middle; }
+    td:first-child { text-align: left; }
+    .date-main { font-weight: 500; color: var(--text); font-size: 0.875rem; }
+    .date-wd   { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+
+    /* PILLS */
+    .pill { display: inline-flex; align-items: center; justify-content: center; min-width: 50px; padding: 3px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+    .green  { background: rgba(61,220,132,.12); color: var(--green);  border: 1px solid rgba(61,220,132,.25); }
+    .yellow { background: rgba(245,200,66,.12);  color: var(--yellow); border: 1px solid rgba(245,200,66,.25); }
+    .red    { background: rgba(255,92,92,.12);   color: var(--red);    border: 1px solid rgba(255,92,92,.25); }
+    .plain  { background: rgba(255,255,255,.05); color: #bbb;          border: 1px solid var(--border); }
+    .ep     { color: var(--muted); font-size: 0.82rem; }
+
+    /* SUMMARY TABLES (week/month) */
+    .summary-wrap { max-width: 900px; margin: 0 auto; padding: 0 16px 48px; }
+    .summary-section { margin-bottom: 36px; }
+    .summary-section h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 12px; padding-left: 4px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .summary-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; transition: border-color .2s;
+    }
+    .summary-card:hover { border-color: var(--accent); }
+    .summary-card .sc-title { font-size: 0.8rem; color: var(--muted); margin-bottom: 10px; font-weight: 600; letter-spacing: .03em; }
+    .summary-card .sc-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; font-size: 0.82rem; border-bottom: 1px solid #1c1c26; }
+    .summary-card .sc-row:last-child { border-bottom: none; }
+    .summary-card .sc-label { color: var(--muted); }
+    .summary-card .sc-val   { font-weight: 600; }
+
+    /* CHARTS */
+    .charts-wrap { max-width: 900px; margin: 0 auto; padding: 0 16px 48px; }
+    .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+    .chart-card h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 16px; }
+    .chart-container { position: relative; height: 220px; }
+    .chart-controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .chart-filter { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 5px 12px; font-size: 0.78rem; cursor: pointer; transition: .15s; }
+    .chart-filter:hover, .chart-filter.active { border-color: var(--accent); color: var(--accent); }
+
+    /* LEGEND */
+    .legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; padding: 0 16px 16px; font-size: 0.73rem; color: var(--muted); }
+    .legend span { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    /* EMPTY */
+    .empty-state { text-align: center; padding: 80px 16px; color: var(--muted); }
+    .empty-state .big { font-size: 3rem; margin-bottom: 14px; }
+    .empty-state h2 { font-size: 1.05rem; color: var(--text); margin-bottom: 6px; }
+
+    /* TOAST */
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); border-radius: 8px; padding: 10px 20px; font-size: 0.84rem; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 999; }
+    .toast.show { opacity: 1; }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Whoop Dashboard</h1>
+  <p id="headerSub">Cargá tu CSV para visualizar tus métricas</p>
+</header>
+
+<div class="upload-bar">
+  <label class="upload-btn" id="uploadBtn">
+    📂 <span id="uploadLabel">Cargar CSV</span>
+    <input type="file" id="fileInput" accept=".csv" />
+  </label>
+  <button class="clear-btn" id="clearBtn" style="display:none">✕ Limpiar datos</button>
+</div>
+
+<div class="stats-strip" id="statsStrip" style="display:none"></div>
+
+<!-- TABS -->
+<div class="tabs" id="tabs" style="display:none">
+  <button class="tab active" data-tab="daily">📋 Diario</button>
+  <button class="tab" data-tab="weekly">📅 Por semana</button>
+  <button class="tab" data-tab="monthly">📆 Por mes</button>
+  <button class="tab" data-tab="charts">📈 Gráficos</button>
+</div>
+
+<!-- PANEL: DIARIO -->
+<div class="panel active" id="panel-daily">
+  <div class="controls" id="controls">
+    <label>Mostrar:
+      <select id="limitSelect">
+        <option value="30">Últimos 30 días</option>
+        <option value="60">Últimos 60 días</option>
+        <option value="90">Últimos 90 días</option>
+        <option value="0">Todos</option>
+      </select>
+    </label>
+    <button class="ctrl-btn" id="sortBtn">↕ Más reciente primero</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>😴 % Sueño</th>
+          <th>💚 Recuperación</th>
+          <th>🔥 Esfuerzo</th>
+          <th>🛌 Horas dormidas</th>
+          <th>💤 Sueño Reparador</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr><td colspan="6"><div class="empty-state"><div class="big">📊</div><h2>Sin datos</h2><p>Cargá tu CSV arriba</p></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="legend" id="legend" style="display:none">
+    <span>Recuperación:</span>
+    <span><span class="dot" style="background:var(--green)"></span> Verde ≥ 67%</span>
+    <span><span class="dot" style="background:var(--yellow)"></span> Amarillo 35–66%</span>
+    <span><span class="dot" style="background:var(--red)"></span> Rojo ≤ 34%</span>
+  </div>
+</div>
+
+<!-- PANEL: SEMANAL -->
+<div class="panel" id="panel-weekly">
+  <div class="summary-wrap" id="weeklyContent">
+    <div class="empty-state"><div class="big">📅</div><h2>Sin datos</h2><p>Cargá tu CSV arriba</p></div>
+  </div>
+</div>
+
+<!-- PANEL: MENSUAL -->
+<div class="panel" id="panel-monthly">
+  <div class="summary-wrap" id="monthlyContent">
+    <div class="empty-state"><div class="big">📆</div><h2>Sin datos</h2><p>Cargá tu CSV arriba</p></div>
+  </div>
+</div>
+
+<!-- PANEL: GRÁFICOS -->
+<div class="panel" id="panel-charts">
+  <div class="charts-wrap">
+    <div class="chart-card">
+      <h3>💚 Recuperación (%)</h3>
+      <div class="chart-controls">
+        <button class="chart-filter active" data-chart="rec" data-range="30">30 días</button>
+        <button class="chart-filter" data-chart="rec" data-range="60">60 días</button>
+        <button class="chart-filter" data-chart="rec" data-range="0">Todo</button>
+      </div>
+      <div class="chart-container"><canvas id="chartRec"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>😴 Sueño (%)</h3>
+      <div class="chart-controls">
+        <button class="chart-filter active" data-chart="sleep" data-range="30">30 días</button>
+        <button class="chart-filter" data-chart="sleep" data-range="60">60 días</button>
+        <button class="chart-filter" data-chart="sleep" data-range="0">Todo</button>
+      </div>
+      <div class="chart-container"><canvas id="chartSleep"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>🔥 Esfuerzo del día</h3>
+      <div class="chart-controls">
+        <button class="chart-filter active" data-chart="strain" data-range="30">30 días</button>
+        <button class="chart-filter" data-chart="strain" data-range="60">60 días</button>
+        <button class="chart-filter" data-chart="strain" data-range="0">Todo</button>
+      </div>
+      <div class="chart-container"><canvas id="chartStrain"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>📈 Recuperación media por mes</h3>
+      <div class="chart-container"><canvas id="chartMonthly"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Columnas del CSV ──────────────────────────────────────────
+const COL = { date: 1, recovery: 2, sleep: 7, strain: 4, sleepDur: 10, sleepRestore: 20 };
+const WEEKDAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const MONTHS   = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTHS_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const STORAGE_KEY = 'whoop_data_v2';
+
+let allRows = [];
+let sortAsc = false;
+let chartRanges = { rec: 30, sleep: 30, strain: 30 };
+let chartInstances = {};
+
+// ── DOM refs ─────────────────────────────────────────────────
+const fileInput   = document.getElementById('fileInput');
+const uploadBtn   = document.getElementById('uploadBtn');
+const uploadLabel = document.getElementById('uploadLabel');
+const clearBtn    = document.getElementById('clearBtn');
+
+// ── Events ───────────────────────────────────────────────────
+fileInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+clearBtn.addEventListener('click', clearData);
+document.getElementById('sortBtn').addEventListener('click', () => {
+  sortAsc = !sortAsc;
+  document.getElementById('sortBtn').textContent = sortAsc ? '↕ Más antiguo primero' : '↕ Más reciente primero';
+  renderDaily();
+});
+document.getElementById('limitSelect').addEventListener('change', renderDaily);
+
+// Tabs
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'charts') renderCharts();
+  });
+});
+
+// Chart range filters
+document.querySelectorAll('.chart-filter').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const chart = btn.dataset.chart;
+    document.querySelectorAll(`.chart-filter[data-chart="${chart}"]`).forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    chartRanges[chart] = parseInt(btn.dataset.range);
+    renderCharts();
+  });
+});
+
+// ── Load from localStorage ────────────────────────────────────
+const saved = localStorage.getItem(STORAGE_KEY);
+if (saved) {
+  try {
+    allRows = JSON.parse(saved).map(r => ({ ...r, dateObj: new Date(r.dateObj) }));
+    if (allRows.length) showData();
+  } catch(e) { localStorage.removeItem(STORAGE_KEY); }
+}
+
+// ── File loading ─────────────────────────────────────────────
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => parseCSV(e.target.result);
+  reader.readAsText(file, 'UTF-8');
+  fileInput.value = '';
+}
+
+function parseCSV(text) {
+  const lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l => l.trim());
+  if (lines.length < 2) { showToast('El archivo no tiene datos'); return; }
+  const newRows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseLine(lines[i]);
+    const rawDate = (cols[COL.date] || '').trim();
+    if (!rawDate) continue;
+    const dateObj = parseDate(rawDate);
+    if (!dateObj) continue;
+    newRows.push({
+      dateObj: dateObj.toISOString(),
+      recovery:     toNum(cols[COL.recovery]),
+      sleep:        toNum(cols[COL.sleep]),
+      strain:       toNum(cols[COL.strain]),
+      sleepDur:     parseHMS(cols[COL.sleepDur]),
+      sleepRestore: parseHMS(cols[COL.sleepRestore]),
+    });
+  }
+  if (!newRows.length) { showToast('No se encontraron datos válidos'); return; }
+
+  const toKey = iso => iso.slice(0,10);
+  const existing = new Map(allRows.map(r => [toKey(r.dateObj.toISOString()), r]));
+  for (const r of newRows) existing.set(toKey(r.dateObj), r);
+  allRows = Array.from(existing.values())
+    .map(r => ({ ...r, dateObj: new Date(r.dateObj) }))
+    .sort((a, b) => b.dateObj - a.dateObj);
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(
+    allRows.map(r => ({ ...r, dateObj: r.dateObj.toISOString() }))
+  ));
+  showData();
+  showToast(`✓ ${newRows.length} días cargados`, true);
+}
+
+// ── Parsers ───────────────────────────────────────────────────
+function parseLine(line) {
+  const res = []; let cur = '', inQ = false;
+  for (const ch of line) {
+    if (ch === '"') inQ = !inQ;
+    else if (ch === ',' && !inQ) { res.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  res.push(cur.trim());
+  return res;
+}
+function parseDate(s) {
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1]);
+  const d = new Date(s);
+  return isNaN(d) ? null : d;
+}
+function toNum(v) {
+  if (!v && v !== 0) return null;
+  const n = parseFloat(String(v).replace('%','').replace(',','.').trim());
+  return isNaN(n) ? null : n;
+}
+function parseHMS(v) {
+  if (!v) return null;
+  v = String(v).trim();
+  if (!v || v === '0' || v === '-') return null;
+  const parts = v.split(':').map(s => parseInt(s)||0);
+  return `${parts[0]}:${String(parts[1]||0).padStart(2,'0')}`;
+}
+function hmsToMin(hms) {
+  if (!hms) return null;
+  const [h, m] = hms.split(':').map(Number);
+  return h * 60 + (m||0);
+}
+
+// ── UI show/hide ─────────────────────────────────────────────
+function showData() {
+  uploadLabel.textContent = 'Actualizar CSV';
+  uploadBtn.classList.add('has-data');
+  clearBtn.style.display = 'inline-flex';
+  document.getElementById('statsStrip').style.display = 'flex';
+  document.getElementById('tabs').style.display = 'flex';
+  document.getElementById('legend').style.display = 'flex';
+  document.getElementById('headerSub').textContent = `${allRows.length} días registrados`;
+  renderAll();
+}
+
+function clearData() {
+  allRows = [];
+  localStorage.removeItem(STORAGE_KEY);
+  uploadLabel.textContent = 'Cargar CSV';
+  uploadBtn.classList.remove('has-data');
+  clearBtn.style.display = 'none';
+  document.getElementById('statsStrip').style.display = 'none';
+  document.getElementById('tabs').style.display = 'none';
+  document.getElementById('legend').style.display = 'none';
+  document.getElementById('headerSub').textContent = 'Cargá tu CSV para visualizar tus métricas';
+  document.getElementById('tableBody').innerHTML = emptyHTML('📊','Sin datos','Cargá tu CSV arriba', 6);
+  document.getElementById('weeklyContent').innerHTML = emptyHTML('📅','Sin datos','Cargá tu CSV arriba');
+  document.getElementById('monthlyContent').innerHTML = emptyHTML('📆','Sin datos','Cargá tu CSV arriba');
+  Object.values(chartInstances).forEach(c => c.destroy());
+  chartInstances = {};
+}
+function emptyHTML(icon, title, sub, colspan) {
+  const wrap = colspan ? `<td colspan="${colspan}">` : '';
+  const close = colspan ? '</td>' : '';
+  const tr = colspan ? '<tr>' : '';
+  const trc = colspan ? '</tr>' : '';
+  return `${tr}${wrap}<div class="empty-state"><div class="big">${icon}</div><h2>${title}</h2><p>${sub}</p></div>${close}${trc}`;
+}
+
+// ── Render all ────────────────────────────────────────────────
+function renderAll() {
+  renderStats();
+  renderDaily();
+  renderWeekly();
+  renderMonthly();
+  if (document.getElementById('panel-charts').classList.contains('active')) renderCharts();
+}
+
+// ── Stats strip ───────────────────────────────────────────────
+function renderStats() {
+  const avg = key => {
+    const vals = allRows.map(r => r[key]).filter(v => v !== null && !isNaN(v));
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+  };
+  const rec = avg('recovery'), slp = avg('sleep'), str = avg('strain');
+  document.getElementById('statsStrip').innerHTML = [
+    { v: rec !== null ? Math.round(rec)+'%' : '—', l: 'Rec. media',     c: recovColor(rec) },
+    { v: slp !== null ? Math.round(slp)+'%' : '—', l: 'Sueño medio',    c: '#e8e8f0' },
+    { v: str !== null ? str.toFixed(1) : '—',       l: 'Esfuerzo medio', c: '#e8e8f0' },
+    { v: allRows.length,                            l: 'Días totales',   c: 'var(--accent)' },
+  ].map(s => `<div class="stat"><div class="v" style="color:${s.c}">${s.v}</div><div class="l">${s.l}</div></div>`).join('');
+}
+
+// ── Daily table ───────────────────────────────────────────────
+function renderDaily() {
+  const limit = parseInt(document.getElementById('limitSelect').value);
+  let rows = sortAsc ? [...allRows].reverse() : [...allRows];
+  if (limit > 0) rows = rows.slice(0, limit);
+  document.getElementById('tableBody').innerHTML = rows.map(r => {
+    const d = r.dateObj;
+    const ds = `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+    return `<tr>
+      <td><div class="date-main">${ds}</div><div class="date-wd">${WEEKDAYS[d.getDay()]}</div></td>
+      <td>${plainPill(r.sleep !== null ? r.sleep+'%' : null)}</td>
+      <td>${recovBadge(r.recovery)}</td>
+      <td>${plainPill(r.strain !== null ? r.strain.toFixed(1) : null)}</td>
+      <td>${plainPill(r.sleepDur)}</td>
+      <td>${plainPill(r.sleepRestore)}</td>
+    </tr>`;
+  }).join('') || emptyHTML('🤷','Sin datos','',6);
+}
+
+// ── Weekly summary ────────────────────────────────────────────
+function renderWeekly() {
+  if (!allRows.length) return;
+  const groups = {};
+  for (const r of allRows) {
+    const d = r.dateObj;
+    // ISO week: Monday-based
+    const jan4 = new Date(d.getFullYear(), 0, 4);
+    const startOfWeek = new Date(d);
+    startOfWeek.setDate(d.getDate() - ((d.getDay()+6)%7));
+    const weekKey = startOfWeek.toISOString().slice(0,10);
+    if (!groups[weekKey]) groups[weekKey] = { rows: [], weekStart: new Date(startOfWeek) };
+    groups[weekKey].rows.push(r);
+  }
+  const keys = Object.keys(groups).sort((a,b) => b.localeCompare(a));
+  let html = '';
+  for (const key of keys) {
+    const { rows, weekStart } = groups[key];
+    const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate()+6);
+    const label = `${weekStart.getDate()} ${MONTHS[weekStart.getMonth()]} – ${weekEnd.getDate()} ${MONTHS[weekEnd.getMonth()]} ${weekEnd.getFullYear()}`;
+    html += `<div class="summary-section">
+      <h3>Semana del ${label} <span style="color:#444;font-weight:400">(${rows.length} días)</span></h3>
+      ${summaryCard(rows)}
+    </div>`;
+  }
+  document.getElementById('weeklyContent').innerHTML = html;
+}
+
+// ── Monthly summary ───────────────────────────────────────────
+function renderMonthly() {
+  if (!allRows.length) return;
+  const groups = {};
+  for (const r of allRows) {
+    const d = r.dateObj;
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    if (!groups[key]) groups[key] = { rows: [], year: d.getFullYear(), month: d.getMonth() };
+    groups[key].rows.push(r);
+  }
+  const keys = Object.keys(groups).sort((a,b) => b.localeCompare(a));
+  let html = '';
+  for (const key of keys) {
+    const { rows, year, month } = groups[key];
+    html += `<div class="summary-section">
+      <h3>${MONTHS_FULL[month]} ${year} <span style="color:#444;font-weight:400">(${rows.length} días)</span></h3>
+      ${summaryCard(rows)}
+    </div>`;
+  }
+  document.getElementById('monthlyContent').innerHTML = html;
+}
+
+function summaryCard(rows) {
+  const avg = key => {
+    const vals = rows.map(r => r[key]).filter(v => v!==null && !isNaN(v));
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+  };
+  const avgMin = key => {
+    const vals = rows.map(r => hmsToMin(r[key])).filter(v => v!==null);
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+  };
+  const rec = avg('recovery'), slp = avg('sleep'), str = avg('strain');
+  const durMin = avgMin('sleepDur'), restMin = avgMin('sleepRestore');
+  const fmtMin = m => m !== null ? `${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,'0')}` : '—';
+  const rc = recovColor(rec);
+  return `<div class="summary-grid">
+    <div class="summary-card">
+      <div class="sc-title">💚 Recuperación</div>
+      <div class="sc-row"><span class="sc-label">Promedio</span><span class="sc-val" style="color:${rc}">${rec!==null?Math.round(rec)+'%':'—'}</span></div>
+      <div class="sc-row"><span class="sc-label">Días verdes (≥67%)</span><span class="sc-val" style="color:var(--green)">${rows.filter(r=>r.recovery>=67).length}</span></div>
+      <div class="sc-row"><span class="sc-label">Días amarillos</span><span class="sc-val" style="color:var(--yellow)">${rows.filter(r=>r.recovery>=35&&r.recovery<67).length}</span></div>
+      <div class="sc-row"><span class="sc-label">Días rojos (≤34%)</span><span class="sc-val" style="color:var(--red)">${rows.filter(r=>r.recovery!==null&&r.recovery<35).length}</span></div>
+    </div>
+    <div class="summary-card">
+      <div class="sc-title">😴 Sueño</div>
+      <div class="sc-row"><span class="sc-label">% Sueño medio</span><span class="sc-val">${slp!==null?Math.round(slp)+'%':'—'}</span></div>
+      <div class="sc-row"><span class="sc-label">Horas dormidas</span><span class="sc-val">${fmtMin(durMin)}</span></div>
+      <div class="sc-row"><span class="sc-label">Sueño reparador</span><span class="sc-val">${fmtMin(restMin)}</span></div>
+    </div>
+    <div class="summary-card">
+      <div class="sc-title">🔥 Esfuerzo</div>
+      <div class="sc-row"><span class="sc-label">Esfuerzo medio</span><span class="sc-val">${str!==null?str.toFixed(1):'—'}</span></div>
+      <div class="sc-row"><span class="sc-label">Máximo</span><span class="sc-val">${rows.map(r=>r.strain).filter(v=>v!==null).length?Math.max(...rows.map(r=>r.strain).filter(v=>v!==null)).toFixed(1):'—'}</span></div>
+      <div class="sc-row"><span class="sc-label">Mínimo</span><span class="sc-val">${rows.map(r=>r.strain).filter(v=>v!==null).length?Math.min(...rows.map(r=>r.strain).filter(v=>v!==null)).toFixed(1):'—'}</span></div>
+    </div>
+  </div>`;
+}
+
+// ── Charts ────────────────────────────────────────────────────
+function renderCharts() {
+  if (!allRows.length) return;
+
+  const getRows = range => {
+    const sorted = [...allRows].sort((a,b) => a.dateObj - b.dateObj);
+    return range > 0 ? sorted.slice(-range) : sorted;
+  };
+  const fmtDate = d => `${d.getDate()}/${d.getMonth()+1}`;
+
+  const chartDef = (id, rows, key, color, label, yMax) => {
+    const labels = rows.map(r => fmtDate(r.dateObj));
+    const data   = rows.map(r => r[key]);
+    const ctx    = document.getElementById(id).getContext('2d');
+    if (chartInstances[id]) chartInstances[id].destroy();
+
+    // Color per point for recovery
+    const pointColors = key === 'recovery'
+      ? data.map(v => v===null ? 'transparent' : v>=67 ? '#3ddc84' : v>=35 ? '#f5c842' : '#ff5c5c')
+      : null;
+
+    chartInstances[id] = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label,
+          data,
+          borderColor: color,
+          backgroundColor: color + '18',
+          pointBackgroundColor: pointColors || color,
+          pointBorderColor: 'transparent',
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          borderWidth: 2,
+          tension: 0.3,
+          fill: true,
+          spanGaps: true,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#1c1c26',
+            borderColor: '#2a2a38',
+            borderWidth: 1,
+            titleColor: '#888',
+            bodyColor: '#e8e8f0',
+            padding: 10,
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#555', font: { size: 10 }, maxTicksLimit: 12 },
+            grid:  { color: '#1a1a24' },
+            border: { color: '#2a2a38' },
+          },
+          y: {
+            min: 0,
+            max: yMax,
+            ticks: { color: '#555', font: { size: 10 } },
+            grid:  { color: '#1a1a24' },
+            border: { color: '#2a2a38' },
+          }
+        }
+      }
+    });
+  };
+
+  chartDef('chartRec',    getRows(chartRanges.rec),    'recovery', '#3ddc84', 'Recuperación %', 100);
+  chartDef('chartSleep',  getRows(chartRanges.sleep),  'sleep',    '#7c6af7', 'Sueño %',        100);
+  chartDef('chartStrain', getRows(chartRanges.strain), 'strain',   '#f76ad4', 'Esfuerzo',       21);
+
+  // Monthly bar chart
+  const monthGroups = {};
+  for (const r of allRows) {
+    const d = r.dateObj;
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    if (!monthGroups[key]) monthGroups[key] = { vals: [], label: `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` };
+    if (r.recovery !== null) monthGroups[key].vals.push(r.recovery);
+  }
+  const mKeys = Object.keys(monthGroups).sort();
+  const mLabels = mKeys.map(k => monthGroups[k].label);
+  const mData   = mKeys.map(k => {
+    const v = monthGroups[k].vals;
+    return v.length ? Math.round(v.reduce((a,b)=>a+b,0)/v.length) : null;
+  });
+  const mColors = mData.map(v => v===null?'#333':v>=67?'rgba(61,220,132,.7)':v>=35?'rgba(245,200,66,.7)':'rgba(255,92,92,.7)');
+
+  if (chartInstances['chartMonthly']) chartInstances['chartMonthly'].destroy();
+  const ctx = document.getElementById('chartMonthly').getContext('2d');
+  chartInstances['chartMonthly'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: mLabels,
+      datasets: [{
+        data: mData,
+        backgroundColor: mColors,
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1c1c26', borderColor: '#2a2a38', borderWidth: 1,
+          titleColor: '#888', bodyColor: '#e8e8f0', padding: 10,
+          callbacks: { label: ctx => `${ctx.parsed.y}%` }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#555', font: { size: 10 } }, grid: { color: '#1a1a24' }, border: { color: '#2a2a38' } },
+        y: { min: 0, max: 100, ticks: { color: '#555', font: { size: 10 }, callback: v => v+'%' }, grid: { color: '#1a1a24' }, border: { color: '#2a2a38' } }
+      }
+    }
+  });
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function plainPill(v) {
+  if (v === null || v === undefined) return '<span class="ep">—</span>';
+  return `<span class="pill plain">${v}</span>`;
+}
+function recovBadge(v) {
+  if (v === null) return '<span class="ep">—</span>';
+  const c = v>=67?'green':v>=35?'yellow':'red';
+  return `<span class="pill ${c}">${Math.round(v)}%</span>`;
+}
+function recovColor(v) {
+  if (v===null) return 'var(--muted)';
+  return v>=67?'var(--green)':v>=35?'var(--yellow)':'var(--red)';
+}
+
+function showToast(msg, ok=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = ok ? 'var(--green)' : 'var(--red)';
+  t.style.color = ok ? '#001a0e' : '#fff';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
